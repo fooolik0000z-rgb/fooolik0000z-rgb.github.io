@@ -136,42 +136,47 @@ async function showSignedOut() {
   updateShop();
 }
 
-if (!supabaseReady) {
-  authMessage('Сначала подключи Supabase: добавь Project URL и anon key в код. Инструкция находится в файле README.', true);
+// Форма всегда активна: без настроек Supabase пользователь увидит понятное объяснение,
+// а переключатель входа/регистрации останется рабочим.
+$('authForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!supabaseReady || !db) {
+    authMessage('Регистрация пока не подключена. Нужны Project URL и anon/public key из твоего проекта Supabase. После подключения аккаунты будут сохраняться и работать на разных устройствах.', true);
+    return;
+  }
+  const email = $('authEmail').value.trim();
+  const password = $('authPassword').value;
   $('authSubmit').disabled = true;
-  $('authSubmit').style.opacity = '.5';
-} else {
-  $('authForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    const email = $('authEmail').value.trim();
-    const password = $('authPassword').value;
-    $('authSubmit').disabled = true;
-    $('authSubmit').textContent = 'Подожди...';
-    try {
-      if (authMode === 'signup') {
-        if (password !== $('authConfirm').value) throw new Error('Пароли не совпадают.');
-        const { data, error } = await db.auth.signUp({ email, password });
-        if (error) throw error;
-        if (data.session) {
-          authMessage('Аккаунт создан. Вход выполнен!', false);
-          await showSignedIn(data.user);
-        } else {
-          authMessage('Аккаунт создан. Проверь почту и подтверди адрес, затем войди.', false);
-          setAuthMode('login');
-        }
-      } else {
-        const { data, error } = await db.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        authMessage('Вход выполнен!', false);
+  $('authSubmit').textContent = 'Подожди...';
+  try {
+    if (authMode === 'signup') {
+      if (password !== $('authConfirm').value) throw new Error('Пароли не совпадают.');
+      const { data, error } = await db.auth.signUp({ email, password });
+      if (error) throw error;
+      if (data.session) {
+        authMessage('Аккаунт создан. Вход выполнен!', false);
         await showSignedIn(data.user);
+      } else {
+        authMessage('Аккаунт создан. Проверь почту и подтверди адрес, затем войди.', false);
+        setAuthMode('login');
       }
-    } catch (err) {
-      authMessage(err.message || 'Не удалось выполнить вход.');
-    } finally {
-      $('authSubmit').disabled = false;
-      $('authSubmit').textContent = authMode === 'signup' ? 'Зарегистрироваться' : 'Войти';
+    } else {
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      authMessage('Вход выполнен!', false);
+      await showSignedIn(data.user);
     }
-  });
+  } catch (err) {
+    authMessage(err.message || 'Не удалось выполнить вход.');
+  } finally {
+    $('authSubmit').disabled = false;
+    $('authSubmit').textContent = authMode === 'signup' ? 'Зарегистрироваться' : 'Войти';
+  }
+});
+if (!supabaseReady) {
+  authMessage('Нажми «Нет аккаунта? Зарегистрироваться», чтобы открыть форму. Для создания настоящего аккаунта нужно подключить Supabase.', true);
+}
+if (supabaseReady) {
   $('logoutButton').onclick = async () => {
     const { error } = await db.auth.signOut();
     if (error) alert(error.message);
